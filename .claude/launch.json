@@ -3,9 +3,10 @@
   "configurations": [
     {
       "name": "slurp-dev",
-      "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8321"],
-      "port": 8321
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "exec python3 -m http.server \"${PORT:-8321}\""],
+      "port": 8321,
+      "autoPort": true
     }
   ]
 }
