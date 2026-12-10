@@ -22,6 +22,11 @@ The name "Snoutrageous" belongs to a different game. Don't use it here.
 - Every shape helper winds the same way so shared `Path2D`s never punch holes. Anything drawn with
   `limb()` over another shape needs its **own path**, or the overlap cancels out and shows as a pale
   gap (this bit the burrow's roots once).
+- The world-wide silhouettes (ground, the three background layers, the foreground) are split into
+  600-wide chunks (`chunks`, `surface`, `fillChunks`) so a frame fills only what's on screen. Add a
+  shape to `list.at(x)` for the x it starts at; it mustn't reach more than `CHUNK_PAD` (200) beyond.
+  This cut a frame from ~21–26 ms to ~16–18 ms in the browser pane, with identical pictures. What's
+  left is mostly full-screen gradients (sky, haze, vignette) and the trees.
 - **No rim light** on the tamandua, the other tamandua, the rescuer or the cage: they're plain
   silhouettes (the user prefers it). The rim (`R`) is for the ants only.
 - The head is a separate shape pivoting at `HEAD_PIVOT`. Its back edge is rounded off low so a

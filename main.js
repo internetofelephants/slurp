@@ -122,14 +122,40 @@ const groundY = (x) => {
 };
 const groundSlope = (x) => (groundY(x + 1) - groundY(x - 1)) / 2;
 
-const groundPath = new Path2D();
-groundPath.moveTo(-2000, 3000);
-groundPath.lineTo(OLD_W + 2000, 3000);
-for (let x = OLD_W + 2000; x >= -2000; x -= 16) groundPath.lineTo(x, groundY(x));
-groundPath.closePath();
+// The world-wide silhouettes (ground, background layers, foreground) are split into chunks along x,
+// so a frame fills only the ones on screen: filling one long path costs for all of it, seen or not.
+// Shapes go into the chunk where they start (`list.at(x)`); none spills more than CHUNK_PAD past it.
+const CHUNK = 600, CHUNK_PAD = 200;
+function chunks(x0, x1) {
+  const list = [];
+  for (let x = x0; x < x1; x += CHUNK) list.push({ x0: x, x1: x + CHUNK, path: new Path2D() });
+  list.at = (x) => list[clamp(Math.floor((x - x0) / CHUNK), 0, list.length - 1)].path;
+  return list;
+}
+// a surface filled down to y 3000, sampled every `step` back from `from` to `to`: the same points as
+// one long outline, so the shape doesn't change. Each chunk takes a step either side, to overlap.
+function surface(list, from, to, step, fn) {
+  for (const c of list) {
+    const xs = [];
+    for (let x = from; x >= to; x -= step) if (x >= c.x0 - step && x <= c.x1 + step) xs.push(x);
+    if (!xs.length) continue;
+    c.path.moveTo(xs[xs.length - 1], 3000);
+    c.path.lineTo(xs[0], 3000);
+    for (const x of xs) c.path.lineTo(x, fn(x));
+    c.path.closePath();
+  }
+}
+// fill the chunks that are on screen, for a layer with parallax `par` (its transform already set)
+function fillChunks(list, par) {
+  const mid = (cam.x + shx) * par, half = cw / sc / 2 + CHUNK_PAD;
+  for (const c of list) if (c.x1 > mid - half && c.x0 < mid + half) ctx.fill(c.path);
+}
+
+const ground = chunks(-2000, OLD_W + 2000);
+surface(ground, OLD_W + 2000, -2000, 16, groundY);
 for (let x = -2000; x < OLD_W + 2000; x += rand(5, 15)) {
   const gy = groundY(x);
-  for (let b = randInt(1, 3); b > 0; b--) limb(groundPath, x, gy + 2, x + rand(-6, 6), gy - rand(3, 13), 2.2, 0.3);
+  for (let b = randInt(1, 3); b > 0; b--) limb(ground.at(x), x, gy + 2, x + rand(-6, 6), gy - rand(3, 13), 2.2, 0.3);
 }
 
 // ---------- nests: the things a tamandua rips open ----------
@@ -681,37 +707,33 @@ function bgPalm(p, x, gy, h, k) {
   }
   circ(p, tx, ty, 7 * k);
 }
-function ridge(p, x0, x1, fn) {
-  p.moveTo(x0, 3000);
-  p.lineTo(x1, 3000);
-  for (let x = x1; x >= x0; x -= 20) p.lineTo(x, fn(x));
-  p.closePath();
-}
 const layers = [];
+// a ridge (`fn`) with a band of trees along it (`fill`, given the chunks to add each tree to)
 function makeLayer(par, f, base, fn, fill) {
-  const p = new Path2D(), x0 = -1800, x1 = OLD_W * par + 1800;
-  ridge(p, x0, x1, fn);
-  if (fill) fill(p, x0, x1, fn);
-  layers.push({ par, f, base, path: p });
+  const x0 = -1800, x1 = OLD_W * par + 1800, list = chunks(x0, x1);
+  surface(list, x1, x0, 20, fn);
+  if (fill) fill(list, x0, x1, fn);
+  layers.push({ par, f, base, chunks: list });
 }
 makeLayer(0.12, 0.12, -70, (x) => -70 - (70 + 55 * Math.sin(x * 0.0028 + 1) + 35 * Math.sin(x * 0.0067) + 14 * Math.sin(x * 0.019 + 2)));
-makeLayer(0.3, 0.25, -45, (x) => -45 - 8 * Math.sin(x * 0.004), (p, x0, x1, fn) => {
+makeLayer(0.3, 0.25, -45, (x) => -45 - 8 * Math.sin(x * 0.004), (list, x0, x1, fn) => {
   for (let x = x0; x < x1; x += rand(40, 100)) {
-    if (rnd() < 0.15) bgPalm(p, x, fn(x), rand(150, 230), 0.5);
-    else bgTree(p, x, fn(x), rand(120, 230), 0.45);
+    if (rnd() < 0.15) bgPalm(list.at(x), x, fn(x), rand(150, 230), 0.5);
+    else bgTree(list.at(x), x, fn(x), rand(120, 230), 0.45);
   }
 });
-makeLayer(0.58, 0.44, -25, (x) => -25 - 6 * Math.sin(x * 0.006 + 2), (p, x0, x1, fn) => {
+makeLayer(0.58, 0.44, -25, (x) => -25 - 6 * Math.sin(x * 0.006 + 2), (list, x0, x1, fn) => {
   for (let x = x0; x < x1; x += rand(160, 360)) {
-    if (rnd() < 0.12) bgPalm(p, x, fn(x), rand(260, 360), 0.8);
-    else bgTree(p, x, fn(x), rand(230, 400), 0.75);
+    if (rnd() < 0.12) bgPalm(list.at(x), x, fn(x), rand(260, 360), 0.8);
+    else bgTree(list.at(x), x, fn(x), rand(230, 400), 0.75);
   }
 });
 
 // ---------- foreground (in front of the tamandua) ----------
 const FG_PAR = 1.35, FG_BASE = 90;
-const fgPath = new Path2D();
+const fg = chunks(-1800, WORLD_W * FG_PAR + 2300);   // to past the last clump (the river's)
 function fgClump(x) {
+  const fgPath = fg.at(x);
   if (rnd() < 0.6) {
     for (let i = randInt(10, 16); i > 0; i--) {
       limb(fgPath, x + rand(-12, 12), FG_BASE + 30, x + rand(-70, 70), FG_BASE - rand(90, 200), 6, 0.4);
@@ -2771,7 +2793,11 @@ function haze(par, base, alpha) {
   g.addColorStop(0, css(pal.bottom, 0));
   g.addColorStop(1, css(pal.bottom, alpha));
   ctx.fillStyle = g;
-  ctx.fillRect(0, y - 240 * sc, cw, ch);
+  // the wash is a screen tall from where it starts (so close up it stops short of the bottom)
+  const top = y - 240 * sc, end = top + ch, split = Math.round(y + 30 * sc);   // whole pixel: no seam
+  ctx.fillRect(0, top, cw, Math.min(split, end) - top);
+  ctx.fillStyle = css(pal.bottom, alpha);   // below the gradient it's one flat colour: cheaper as a plain fill
+  if (end > split) ctx.fillRect(0, split, cw, end - split);
 }
 
 function drawRiver(time, viewHalf) {
@@ -2887,7 +2913,8 @@ function render(time, dt) {
     glow.addColorStop(0, css(b.c, b.al));
     glow.addColorStop(1, css(b.c, 0));
     ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, cw, ch);
+    const gr = b.r * 4.5 * sc;   // the glow is clear beyond its radius: fill just its square
+    ctx.fillRect(sx - gr, sy - gr, gr * 2, gr * 2);
     ctx.fillStyle = css(b.c, Math.min(1, b.al * 1.6));
     ctx.beginPath(); ctx.arc(sx, sy, b.r * sc, 0, TAU); ctx.fill();
   }
@@ -2896,7 +2923,7 @@ function render(time, dt) {
   for (const L of layers) {
     setT(L.par);
     ctx.fillStyle = css(mix(pal.bottom, pal.ink, L.f));
-    ctx.fill(L.path);
+    fillChunks(L.chunks, L.par);
     screenT();
     haze(L.par, L.base, 0.35);
   }
@@ -2908,7 +2935,7 @@ function render(time, dt) {
   for (const t of trees) if (Math.abs(t.x - cam.x) < viewHalf) ctx.fill(t.path);
   drawNests(time, viewHalf);
   ctx.fillStyle = css(mix(pal.bottom, pal.ink, 0.97));
-  ctx.fill(groundPath);
+  fillChunks(ground, 1);
   drawRiver(time, viewHalf);
   drawShelters(viewHalf);
 
@@ -3008,7 +3035,7 @@ function render(time, dt) {
   // foreground
   setT(FG_PAR);
   ctx.fillStyle = css(pal.ink);
-  ctx.fill(fgPath);
+  fillChunks(fg, FG_PAR);
 
   // motes / fireflies
   screenT();
