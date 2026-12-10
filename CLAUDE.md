@@ -38,6 +38,7 @@ The name "Snoutrageous" belongs to a different game. Don't use it here.
   call `updateGame, stepPalette, updateAnts, updateTamandua, updateNests, updateScent` with
   `dt = 1/60` and advance `last` by 1000/60 each step, setting `keys.ArrowRight = true` etc. for input.
   Call `render(time, dt)` for a picture. `startNight(n)` jumps nights.
+  While the guide is open the game pauses and `render` gets `dt` 0, so messages, welts and shake hold too.
   A load opens on the title screen (phase `'title'`), then the intro, and every new game opens with the
   intro. `skipIntro()` jumps straight to night 1 from either.
   Welts and `flash` only age inside `render`.
@@ -49,8 +50,9 @@ The name "Snoutrageous" belongs to a different game. Don't use it here.
   `OLD_W` (5200), not `WORLD_W`.
   Runtime randomness (species dealing, stings) uses `Math.random`.
 - `console.assert`s fire if a shelter or leafcutter nest fails to find room on the crowded floor.
-- **Testing keys to remove before release:** `]` skip 30 s, `N` next night, `T` jump to the next
-  shelter east (wraps; no energy or time cost, `jumpToNextShelter`), `L` show species labels.
+- **Testing keys** work only with `?dev` in the URL (`DEV`): `]` skip 30 s, `N` next night, `T` jump to
+  the next shelter east (wraps; no energy or time cost, `jumpToNextShelter`), `L` show species labels.
+  The H help line lists them only in dev mode.
 
 ## Controls
 ← → walk (on a trunk: step onto a branch) · ↑ ↓ climb at a trunk · **X** rip into a nest ·
@@ -71,7 +73,7 @@ memory, `dealSpecies`, `wakeCreatures`, `startNight`, `newGame`, `onEnter`, `upd
 rescuer + cage drawing) → termite swarms → **scent** → camera/render/HUD → `frame`.
 
 ## Systems
-**Sound.** Subtle effects are made in code with Web Audio (no files), as `makeSfx(ac, out)` in
+**Sound.** Subtle effects are made in code with Web Audio (no audio files), as `makeSfx(ac, out)` in
 `main.js`. `sfx(name)` plays one: `eat` (soft blip, every ant), `rip` (earthy scrape, every claw
 strike into a nest), `sting` (double nip) and `bullet` (a much worse one), `shelter` (a
 three-note lullaby on Enter to sleep), `snap` (the branch cracking), `thud` (when the tamandua
@@ -241,4 +243,3 @@ you wake there next dusk.
   original forest's last tree), but that tree belongs to the main seed, so a link would have to be
   added without adding draws to it.
 - Winged termites could reuse a stronger termite wisp instead of their own (one less smell to learn).
-- Remove the testing keys before release.

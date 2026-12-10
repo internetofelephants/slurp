@@ -804,6 +804,8 @@ const a = {
 };
 
 const keys = {};
+// testing keys (] skip 30 s, N next night, T next shelter, L label species) only work with ?dev in the URL
+const DEV = new URLSearchParams(location.search).has('dev');
 let rimOn = true, helpOn = false, closeUp = false, showSpecies = false, flash = { text: '', t: 0 };
 addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
@@ -817,13 +819,13 @@ addEventListener('keydown', (e) => {
   if (e.key === '?') openGuide();
   if (e.code === 'KeyM') toggleMute();
   if (e.code === 'Enter') onEnter();
-  if (e.code === 'BracketRight' && game.phase === 'night') { game.clock = Math.min(1, game.clock + 30 / NIGHT_LEN); flash = { text: '+30 s', t: 0.8 }; }  // testing aid
+  if (DEV && e.code === 'BracketRight' && game.phase === 'night') { game.clock = Math.min(1, game.clock + 30 / NIGHT_LEN); flash = { text: '+30 s', t: 0.8 }; }  // testing aid
   if (e.code === 'KeyR') { rimOn = !rimOn; flash = { text: rimOn ? 'rim light on' : 'rim light off', t: 1.2 }; }
   if (e.code === 'KeyH') helpOn = !helpOn;
   if (e.code === 'KeyZ') closeUp = !closeUp;
-  if (e.code === 'KeyL') showSpecies = !showSpecies;
-  if (e.code === 'KeyN' && game.phase === 'night' && game.night < NIGHTS) startNight(game.night + 1);  // testing aid
-  if (e.code === 'KeyT' && game.phase === 'night' && !fade.action) jumpToNextShelter();                 // testing aid
+  if (DEV && e.code === 'KeyL') showSpecies = !showSpecies;                                                        // testing aid
+  if (DEV && e.code === 'KeyN' && game.phase === 'night' && game.night < NIGHTS) startNight(game.night + 1);  // testing aid
+  if (DEV && e.code === 'KeyT' && game.phase === 'night' && !fade.action) jumpToNextShelter();                 // testing aid
   if (e.code === 'KeyC') { tintOn = !tintOn; flash = { text: tintOn ? 'scent tint on' : 'scent tint off', t: 1.2 }; }
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -1689,7 +1691,7 @@ function refreshForest() {
   wakeCreatures();
   // the raid sets off somewhere well away from where you wake
   let x = 0;
-  for (let k = 0; k < 30; k++) { x = rand(700, WORLD_W - 700); if (Math.abs(x - a.x) > 900) break; }
+  for (let k = 0; k < 30; k++) { x = rand(700, WORLD_W - 700); if (Math.abs(x - a.rx) > 900) break; }   // rx: x isn't kept up to date up a tree
   RAID.x = x; RAID.dir = Math.random() < 0.5 ? -1 : 1;
   for (const t of ants) if (t.kind === 'bullet') t.x = t.cx + rand(-40, 40);
   // termite swarms: one on night 2, two on night 3, at random moments
@@ -1779,6 +1781,9 @@ function updateGame(dt) {
   updateScene(dt);
   if (game.phase !== 'night') return;
   game.clock = Math.min(DAY_END, game.clock + dt / NIGHT_LEN);
+  // fading out to sleep (or to a jump): nothing more can happen to the tamandua, so a last bit of
+  // drain can't start a rescue under the dawn card
+  if (fade.action) return;
   if (game.clock >= DAWN && !game.dawnWarned) { game.dawnWarned = true; flash = { text: "it's getting light — find somewhere to sleep", t: 3 }; fieldNote('dawn', NOTE_WAIT_RARE); }
   if (game.clock >= 1) {
     spend(EXPOSED_DRAIN * dt);
@@ -1818,10 +1823,10 @@ const FIELD_NOTES = {
   climb: 'Tamanduas are at home in trees. They can spend more than 60% of their time off the ground.',
   branch: 'That tail grips like a hand. Its underside and tip are bare, for a better hold.',
   rip: 'Tamanduas tear into nests with powerful forelimbs and long, curved claws.',
-  tongue: "A tamandua's tongue can reach 40 cm (about 16 in), and it has no teeth at all.",
+  tongue: "A tamandua has no teeth at all, but its tongue can reach 40 cm (about 16 in).",
   hundred: 'A tamandua can eat about 9,000 insects in a single day.',
-  quick: 'Tamanduas often spend only 30 to 60 seconds per nest they find, quickly moving before getting stung or emptying a potential future food source.',
-  sting: 'Tamanduas avoid ants armed with strong chemical defences.',
+  quick: 'Tamanduas often spend only 30 to 60 seconds at a nest, moving on before they get stung or empty it.',
+  sting: 'Tamanduas avoid ants armed with strong chemical defenses.',
   avoid: 'In the wild, tamanduas steer clear of army ants and leafcutter ants.',
   honey: 'Besides ants and termites, tamanduas also eat bees and their honey.',
   hands: "Tamanduas walk on the outsides of their hands, so their claws don't dig into their palms.",
@@ -1893,8 +1898,8 @@ function drawNote() {
 }
 
 // ---------- sound ----------
-// Subtle effects and a quiet soundtrack, all made in code (Web Audio), with no files. They were
-// chosen on tools/sounds.html, which has the other variants. The audio starts on the first key or
+// Subtle effects, made in code (Web Audio) with no files, and a soundtrack (a field recording, below).
+// The effects were chosen on tools/sounds.html, which has the other variants. The audio starts on the first key or
 // click (browsers won't play before one), and M mutes everything.
 const SOUND_VOL = 0.7;
 const sound = { ac: null, out: null, kit: null, muted: false };
@@ -2857,8 +2862,9 @@ function drawNests(time, viewHalf) {
 
 function render(time, dt) {
   shake *= Math.exp(-dt * 14);
-  shx = (Math.random() - 0.5) * 2 * shake;
-  shy = (Math.random() - 0.5) * 2 * shake;
+  const sk = dt > 0 ? shake : 0;   // no shaking while paused
+  shx = (Math.random() - 0.5) * 2 * sk;
+  shy = (Math.random() - 0.5) * 2 * sk;
   screenT();
   // sky
   const sky = ctx.createLinearGradient(0, 0, 0, ch * 0.85);
@@ -3066,7 +3072,7 @@ function drawHUD(time, dt, label) {
       'X  rip into a nest     hold Space  eat ants',
       'Shift  hurry     Enter  sleep in a shelter, once it gets light',
       'Z  close-up     C  scent tint     M  sound on/off     ?  guide',
-      `R  rim: ${rimOn ? 'on' : 'off'}     H  hide     testing:  ]  skip 30 s   N  next night   T  next shelter   L  label species`,
+      `R  rim: ${rimOn ? 'on' : 'off'}     H  hide` + (DEV ? '     testing:  ]  skip 30 s   N  next night   T  next shelter   L  label species' : ''),
     ];
     lines.forEach((l, i) => label(l, 20, 82 + i * 18));
   }
@@ -3192,7 +3198,7 @@ const STORY = [
   "You are Tupāra, a tamandua that was rescued from a wildfire when you were young. You have been " +
     "raised by the rescuers, but today is a big day. You are being released back into the wild.",
   "If you can use your powerful snout to sniff out the tastiest ants and termites and avoid the " +
-    "nasty ones for 3 straight nights, you have a great chance of surviving in the wild. If not, " +
+    "nasty ones for three straight nights, you have a great chance of surviving in the wild. If not, " +
     "you'll need to be brought back to the rescue center.",
 ];
 const TITLE_FADE = 0.8;
@@ -3388,7 +3394,7 @@ function frame(now) {
     : a.rx + a.facing * lerp(90, 20, zk);
   cam.x += (camX - cam.x) * (1 - Math.exp(-dt * 1.6));
   cam.y += (lerp(Math.min(-120, a.ry - 40), a.ry - 10, zk) - cam.y) * (1 - Math.exp(-dt * 2));
-  render(time, dt);
+  render(time, guide.open ? 0 : dt);   // messages and welts age in render: hold them while paused
   requestAnimationFrame(frame);
 }
 newGame();
