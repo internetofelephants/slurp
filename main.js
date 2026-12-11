@@ -830,6 +830,7 @@ const keys = {};
 const DEV = new URLSearchParams(location.search).has('dev');
 let rimOn = true, helpOn = false, closeUp = false, showSpecies = false, flash = { text: '', t: 0 };
 addEventListener('keydown', (e) => {
+  pad.on = false;   // a keyboard: no touch controls
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (guide.open) {   // the guide takes over the keyboard (and the game waits) until it's closed
     if (e.code === 'Escape' || e.key === '?') { e.preventDefault(); closeGuide(); }
@@ -1909,7 +1910,7 @@ function drawNote() {
   ctx.font = '15px system-ui, sans-serif';
   const lines = wrapText(FIELD_NOTES[notes.id], Math.min(560, cw - 72));
   const lh = 21, h = 14 + lines.length * lh;
-  const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 44, x = cw / 2, y = ch - 22 - h;
+  const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 44, x = cw / 2, y = ch - 22 - safe.b - h;
   ctx.fillStyle = css(pal.ink, 0.55 * al);   // a soft dark box, so it reads over ground or sky
   ctx.beginPath(); ctx.roundRect(x - w / 2, y, w, h, 12); ctx.fill();
   const light = mix(pal.bottom, [255, 255, 255], 0.6);
@@ -2544,7 +2545,7 @@ function drawSceneText(label) {
   ctx.font = '13px system-ui, sans-serif';
   ctx.textAlign = 'right';
   ctx.fillStyle = css(pal.ink, 0.5);
-  label('Enter  skip', cw - 20, ch - 20);
+  label('Enter  skip', cw - 20 - safe.r, ch - 20 - safe.b);
   ctx.textAlign = 'left';
 }
 
@@ -2735,35 +2736,51 @@ function scentGlyph(p, species, x, y, r, ph) {
 const WISP = [236, 233, 226];  // a fixed neutral off-white, whatever the sky is doing
 const scentColor = (species, al) => css(tintOn ? hex(SCENTS[species].tint) : WISP, al);
 
-// in world space, while sniffing
+// Scent is drawn in world space, so it would shrink with the screen: on a phone held sideways (the
+// world drawn at about half a laptop's scale) every wisp was a 3–5 px smudge. So wisps never draw
+// smaller than they do at SCENT_SC (a laptop), and lines never go under ~1.4 px. A short screen also
+// gets less clutter: fewer wisps (most thinned far off), the ones near the nose bolder, and the nose
+// readout over the head drawn large.
+const SCENT_SC = 1.25;     // the world scale (screen px per world unit) wisps are sized for
+const SMALL_H = 520;       // screens shorter than this (a phone held sideways) count as small
+// small screens: share of each band's wisps drawn (bigger wisps over the same world would pile up)
+const SCENT_KEEP = [0.55, 0.5, 0.35, 0.25];
 function drawScent(viewHalf) {
   const vis = a.scentVis || 0;
   if (vis < 0.02) return;
+  const k = Math.max(1, SCENT_SC / sc), small = ch < SMALL_H;
   // one path per species per distance band, so nearby scent stands out from the far-off drift
   const tip = snoutPoint(1);
-  const paths = SCENT_BANDS.map(() => Object.fromEntries(Object.keys(SCENTS).map((k) => [k, new Path2D()])));
+  const paths = SCENT_BANDS.map(() => Object.fromEntries(Object.keys(SCENTS).map((s) => [s, new Path2D()])));
   for (const p of scent) {
     if (Math.abs(p.x - cam.x) > viewHalf) continue;
     const d = Math.hypot(p.x - tip.x, p.y - tip.y);
     const b = SCENT_BANDS.findIndex(([r]) => d < r);
-    scentGlyph(paths[b][p.species], p.species, p.x, p.y, 2.4 + 2.4 * (p.age / p.life), p.ph);
+    if (small && p.seed > TAU * SCENT_KEEP[b]) continue;   // seed is fixed per wisp: no flicker
+    const r = (2.4 + 2.4 * (p.age / p.life)) * k;
+    scentGlyph(paths[b][p.species], p.species, p.x, p.y, r, p.ph);
   }
   ctx.lineCap = ctx.lineJoin = 'round';
-  ctx.lineWidth = 1.1;
+  const lw = Math.max(1.1 * k, 1.4 / sc);
   paths.forEach((band, b) => {
-    for (const k in band) {
-      ctx.strokeStyle = scentColor(k, 0.6 * vis * SCENT_BANDS[b][1]);
-      ctx.stroke(band[k]);
+    const near = small && b === 0;
+    ctx.lineWidth = near ? lw * 1.25 : lw;
+    for (const s in band) {
+      ctx.strokeStyle = scentColor(s, Math.min(1, (near ? 0.8 : 0.6) * vis * SCENT_BANDS[b][1]));
+      ctx.stroke(band[s]);
     }
   });
-  // what the nose is picking up right now, floating over the snout
+  // what the nose is picking up right now, floating over the snout (on a small screen, at least
+  // 12–18 px across, wherever the camera is)
   const top = Object.entries(smelled).filter(([, v]) => v > 0.05).sort((x, y) => y[1] - x[1]).slice(0, 3);
   const at = snoutPoint(0.6);
-  top.forEach(([k, v], i) => {
+  const nr = (v) => Math.max((2.5 + 2.5 * v) * k, small ? (6 + 3 * v) / sc : 0);
+  const gap = Math.max(14 * k, nr(1) * 2.6), lift = Math.max(24 * k, nr(1) + 16 / sc);
+  top.forEach(([s, v], i) => {
     const g = new Path2D();
-    scentGlyph(g, k, at.x + (i - (top.length - 1) / 2) * 14, at.y - 24, 2.5 + 2.5 * v, performance.now() / 500);
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = scentColor(k, vis * (0.35 + 0.65 * v));
+    scentGlyph(g, s, at.x + (i - (top.length - 1) / 2) * gap, at.y - lift, nr(v), performance.now() / 500);
+    ctx.lineWidth = Math.max(1.6 * k, (small ? 2 : 1.4) / sc);
+    ctx.strokeStyle = scentColor(s, vis * (0.35 + 0.65 * v));
     ctx.stroke(g);
   });
 }
@@ -2772,14 +2789,127 @@ function drawScent(viewHalf) {
 let cw = 0, ch = 0, dpr = 1, sc = 1, zoom = 1;
 const cam = { x: a.x + 90, y: -120 };
 let prevCamX = cam.x;
+// the notch and rounded corners (zero on most screens): HUD text keeps clear of them
+const safe = { l: 0, r: 0, t: 0, b: 0 };
+function readSafe() {
+  const el = document.getElementById('safe');
+  if (!el) return;   // (an old cached index.html without the probe: no insets, rather than no game)
+  const st = getComputedStyle(el);
+  Object.assign(safe, { l: parseFloat(st.paddingLeft) || 0, r: parseFloat(st.paddingRight) || 0,
+    t: parseFloat(st.paddingTop) || 0, b: parseFloat(st.paddingBottom) || 0 });
+}
+// where the corner buttons start (their number varies), so the stats panel keeps clear of them
+let cornerLeft = innerWidth - 90;
+function measureCorner() { cornerLeft = document.getElementById('corner').getBoundingClientRect().left; }
 function resize() {
   dpr = Math.min(devicePixelRatio || 1, 2);
   cw = innerWidth; ch = innerHeight;
   canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+  // sized in px, not vh: on phones 100vh can include the area under the browser's toolbar
+  canvas.style.width = `${cw}px`; canvas.style.height = `${ch}px`;
   sc = (ch / VIEW_H) * zoom;
+  readSafe();
+  measureCorner();
 }
 addEventListener('resize', resize);
 resize();
+
+// ---------- touch screens ----------
+// Played in landscape only: held upright, a touch screen shows the "turn your phone" card
+// (index.html, CSS only) and the game waits, as it does for the guide.
+const uprightQuery = matchMedia('(orientation: portrait) and (pointer: coarse)');
+const upright = () => uprightQuery.matches;
+uprightQuery.addEventListener?.('change', () => { if (upright()) { for (const k in keys) keys[k] = false; pad.fingers.clear(); } });
+// no long-press menu on the canvas, and no pinch-zooming the page in iOS Safari (which ignores
+// user-scalable=no)
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+// iPhones can't go full screen from a web page, only when opened from the Home Screen: the turn
+// card says how (in Safari, not once it's been opened from there)
+const homeScreen = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+if (/iPhone|iPod/.test(navigator.userAgent) && !homeScreen) document.querySelector('#turn .tip').classList.add('shown');
+// Android: the first tap goes full screen (hiding the address bar) and locks to landscape. iPhones
+// allow neither, so there the turn card does it.
+let triedFull = false;
+document.addEventListener('touchend', () => {
+  if (triedFull || !document.fullscreenEnabled || document.fullscreenElement) return;
+  triedFull = true;
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+    .then(() => screen.orientation?.lock?.('landscape'))
+    .catch(() => {});
+});
+
+// Touch controls (index.html, #pad): buttons that hold down the same keys the keyboard does, so the
+// game itself doesn't know the difference. Each finger is tracked on its own, so a thumb can hold ◀
+// while the other licks or rips; sliding a finger from one button to another moves the press with
+// it, and sliding off lets go. Hurry is a toggle rather than a held key (it's held along with a
+// direction). The pad shows only while a night is being played, on a touch screen: it comes on with
+// the first touch and goes away when a keyboard is used.
+const pad = {
+  el: document.getElementById('pad'), on: matchMedia('(pointer: coarse)').matches, shown: false,
+  fingers: new Map(),   // pointerId → the button it's on (null: slid off, still down)
+  pressed: new Set(),   // keys the pad is holding down right now
+  hurry: false,
+};
+const padBtns = [...pad.el.querySelectorAll('.tbtn')];
+const hurryBtn = pad.el.querySelector('.pad-hurry');
+const climbBtns = { up: pad.el.querySelector('.pad-up'), down: pad.el.querySelector('.pad-down') };
+const zoomBtn = document.getElementById('zoom-btn');
+function padKeys() {
+  const on = new Set(pad.fingers.values());
+  const down = new Set([...on].filter(Boolean).map((b) => b.dataset.key));
+  if (pad.hurry) down.add('ShiftLeft');
+  for (const k of pad.pressed) if (!down.has(k)) keys[k] = false;   // only what the pad itself pressed
+  for (const k of down) keys[k] = true;
+  pad.pressed = down;
+  for (const b of padBtns) b.classList.toggle('down', on.has(b));
+  hurryBtn.classList.toggle('on', pad.hurry);
+  hurryBtn.setAttribute('aria-pressed', pad.hurry);
+}
+function padRelease() {
+  pad.fingers.clear();
+  pad.hurry = false;
+  padKeys();
+}
+pad.el.addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('.tbtn');
+  if (!b) return;
+  e.preventDefault();
+  wakeAudio();
+  if (b === hurryBtn) pad.hurry = !pad.hurry;
+  else pad.fingers.set(e.pointerId, b);
+  padKeys();
+});
+addEventListener('pointermove', (e) => {
+  if (!pad.fingers.has(e.pointerId)) return;
+  const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('.tbtn[data-key]') || null;
+  if (b !== pad.fingers.get(e.pointerId)) { pad.fingers.set(e.pointerId, b); padKeys(); }
+});
+const lift = (e) => { if (pad.fingers.delete(e.pointerId)) padKeys(); };
+addEventListener('pointerup', lift);
+addEventListener('pointercancel', lift);
+addEventListener('blur', padRelease);
+document.addEventListener('touchstart', () => { pad.on = true; }, { passive: true });
+zoomBtn.addEventListener('click', (e) => { e.currentTarget.blur(); wakeAudio(); closeUp = !closeUp; });
+// each frame: show or hide the pad, and dim ▲ ▼ where there's no trunk to climb
+function updatePad() {
+  const show = pad.on && game.phase === 'night' && !fade.action && !upright();
+  if (show !== pad.shown) {
+    pad.shown = show;
+    pad.el.hidden = !show;
+    if (!show) padRelease();
+  }
+  const zoomOn = pad.on && game.phase !== 'title';
+  if (zoomBtn.hidden === zoomOn) { zoomBtn.hidden = !zoomOn; measureCorner(); }
+  zoomBtn.classList.toggle('on', closeUp);
+  zoomBtn.setAttribute('aria-pressed', closeUp);
+  if (!show) return;
+  let up = true, down = true;
+  if (a.mode === 'ground') { up = trees.some((t) => Math.abs(a.x - t.x) < t.hw + 30); down = false; }
+  else if (a.mode === 'branch') up = down = a.s < a.branch.tree.hw + 6 + 14;   // only by the trunk
+  climbBtns.up.classList.toggle('dim', !up);
+  climbBtns.down.classList.toggle('dim', !down);
+}
 
 let shx = 0, shy = 0;
 function setT(par) {
@@ -3085,10 +3215,10 @@ function render(time, dt) {
 // title, stats, help and messages while you play
 function drawHUD(time, dt, label) {
   ctx.font = '600 18px ui-rounded, system-ui, sans-serif';
-  label('Tupāra', 20, 34);
+  label('Tupāra', 20 + safe.l, 34 + safe.t);
   ctx.font = '13px system-ui, sans-serif';
   ctx.fillStyle = css(pal.ink, 0.6);
-  label(`night ${game.night} of ${NIGHTS}`, 20, 53);
+  label(`night ${game.night} of ${NIGHTS}`, 20 + safe.l, 53 + safe.t);
   drawStats(time, label);
   ctx.font = '13px system-ui, sans-serif';
   ctx.fillStyle = css(pal.ink, 0.6);
@@ -3101,7 +3231,7 @@ function drawHUD(time, dt, label) {
       'Z  close-up     C  scent tint     M  sound on/off     ?  guide',
       `R  rim: ${rimOn ? 'on' : 'off'}     H  hide` + (DEV ? '     testing:  ]  skip 30 s   N  next night   T  next shelter   L  label species' : ''),
     ];
-    lines.forEach((l, i) => label(l, 20, 82 + i * 18));
+    lines.forEach((l, i) => label(l, 20 + safe.l, 82 + safe.t + i * 18));
   }
   if (flash.t > 0) {
     flash.t -= dt;
@@ -3131,7 +3261,7 @@ function drawHUD(time, dt, label) {
 
 // top right: time till dawn, energy, tonight's ants
 function drawStats(time, label) {
-  const W = 170, x1 = cw - 112, x0 = x1 - W;   // clear of the sound and ? buttons in the corner
+  const W = 170, x1 = cornerLeft - 22, x0 = x1 - W;   // clear of the buttons in the corner
   // soft light backing so it reads over dark canopy
   ctx.fillStyle = css(mix(pal.bottom, [255, 255, 255], 0.3), 0.55);
   ctx.beginPath(); ctx.roundRect(x0 - 12, 10, W + 24, game.stings ? 112 : 94, 10); ctx.fill();
@@ -3255,20 +3385,28 @@ function drawTitle(label) {
   ctx.fillStyle = css(pal.ink, 0.5);
   ctx.fillRect(0, 0, cw, ch);
   const light = mix(pal.bottom, [255, 255, 255], 0.5);
-  const W = Math.min(600, cw - 48), x0 = (cw - W) / 2;
   ctx.textAlign = 'center';
   ctx.strokeStyle = css(pal.ink, 0.4);
-  // lay the text out first, to centre the block vertically
-  const rows = [];   // [font, text, x, gap before, colour alpha]
-  const para = (font, text, gap, al = 0.92) => {
-    ctx.font = font;
-    wrapText(text, W).forEach((l, i) => rows.push([font, l, gap * (i === 0), al]));
-  };
-  rows.push(['600 46px ui-rounded, system-ui, sans-serif', 'Tupāra', 0, 1]);
-  STORY.forEach((p, i) => para('17px system-ui, sans-serif', p, i === 0 ? 34 : 14));
+  // Lay the text out first, to centre the block vertically. A short screen (a phone held sideways,
+  // under the browser's bars) gets wider lines, then smaller type, until the buttons fit below.
+  const W = Math.min(ch < 520 ? 720 : 600, cw - 48 - safe.l - safe.r);
   const lh = (f) => parseInt(f.match(/(\d+)px/)[1], 10) * 1.55;
-  const textH = rows.reduce((h, r) => h + r[2] + lh(r[0]), 0);
-  let y = Math.max(24, (ch - textH - 80) / 2);
+  const BTN_H = 40;
+  let rows, textH, k = 1;
+  for (;; k -= 0.05) {
+    rows = [];   // [font, text, gap before, colour alpha]
+    const px = (n) => Math.round(n * k);
+    const para = (font, text, gap, al = 0.92) => {
+      ctx.font = font;
+      wrapText(text, W).forEach((l, i) => rows.push([font, l, gap * (i === 0), al]));
+    };
+    rows.push([`600 ${px(46)}px ui-rounded, system-ui, sans-serif`, 'Tupāra', 0, 1]);
+    STORY.forEach((p, i) => para(`${px(17)}px system-ui, sans-serif`, p, px(i === 0 ? 34 : 14)));
+    textH = rows.reduce((h, r) => h + r[2] + lh(r[0]), 0);
+    if (textH + 28 * k + BTN_H + 24 <= ch || k <= 0.6) break;
+  }
+  // centred as before, but never so low that the buttons go off the bottom
+  let y = Math.max(12, Math.min((ch - textH - 80) / 2, ch - 12 - BTN_H - 28 * k - textH));
   for (const [font, text, gap, al] of rows) {
     y += gap + lh(font);
     ctx.font = font;
@@ -3281,7 +3419,7 @@ function drawTitle(label) {
     { text: 'play', act: playFromTitle, main: true },
   ];
   ctx.font = '600 16px ui-rounded, system-ui, sans-serif';
-  const bw = 150, bh = 40, gap = 18, by = y + 28;
+  const bw = 150, bh = BTN_H, gap = 18, by = y + 28 * k;
   let bx = cw / 2 - (btns.length * bw + (btns.length - 1) * gap) / 2;
   title.btns = [];
   for (const b of btns) {
@@ -3400,11 +3538,13 @@ function drawCard(label) {
 
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = clamp((now - last) / 1000, 0, 0.05);   // never negative (a frame stamped before `last`)
   last = now;
   const time = now / 1000;
-  if (soundBtn.hidden !== (game.phase === 'title')) soundBtn.hidden = game.phase === 'title';
-  if (!guide.open) {   // the game waits while the guide is open
+  if (soundBtn.hidden !== (game.phase === 'title')) { soundBtn.hidden = game.phase === 'title'; measureCorner(); }
+  updatePad();
+  const paused = guide.open || upright();
+  if (!paused) {   // the game waits while the guide is open, or the phone is held upright
     updateGame(dt);
     stepPalette(dt);
     updateAnts(dt, time);
@@ -3421,7 +3561,7 @@ function frame(now) {
     : a.rx + a.facing * lerp(90, 20, zk);
   cam.x += (camX - cam.x) * (1 - Math.exp(-dt * 1.6));
   cam.y += (lerp(Math.min(-120, a.ry - 40), a.ry - 10, zk) - cam.y) * (1 - Math.exp(-dt * 2));
-  render(time, guide.open ? 0 : dt);   // messages and welts age in render: hold them while paused
+  render(time, paused ? 0 : dt);   // messages and welts age in render: hold them while paused
   requestAnimationFrame(frame);
 }
 newGame();

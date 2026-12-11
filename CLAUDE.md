@@ -34,7 +34,8 @@ The name "Snoutrageous" belongs to a different game. Don't use it here.
 
 ## Running and testing
 - `index.html` + `main.js`, no build step. Dev server: `.claude/launch.json` → `slurp-dev`
-  (`python3 -m http.server`, on `$PORT` if set, else 8321). `autoPort` is on, so if another
+  (`tools/serve.py`: python's http.server with `Cache-Control: no-store`, on `$PORT` if set, else
+  8321; without it a phone mixed a cached old `index.html` with a new `main.js` and crashed). `autoPort` is on, so if another
   session already holds 8321 you get a free port instead. Nothing depends on the port.
 - `index.html` loads `main.js?v=<timestamp>` because the dev server lets the browser cache stale code.
   If behaviour doesn't match the source, check `updateScent.toString()` etc. in the page.
@@ -102,6 +103,28 @@ runs without it).
 It tells the story: the player is **Tupāra**, rescued from a forest fire as a baby and raised at the
 rescue center (`STORY`, the user's own wording). Play or Enter fades the text away (`title.leaving`) and the intro starts, with no fade to black.
 Buttons are drawn on the canvas (`title.btns`, hit-tested in the click handler). "? how to play" opens the guide.
+
+**Touch screens (mobile, in progress).** Played in landscape only. A touch screen held upright
+(`(orientation: portrait) and (pointer: coarse)`) shows the `#turn` card ("Turn your phone sideways",
+CSS only, in `index.html`) and the game pauses like it does for the guide (`upright()` in `frame`).
+The page blocks zoom, scrolling, selection and long-press menus; the canvas is sized in px by
+`resize()` (not vh, which on phones can include the toolbar). `readSafe()` reads the notch insets
+(`safe`) from the hidden `#safe` probe, and HUD text and the corner buttons keep clear of them.
+On Android the first tap goes full screen and locks to landscape. iPhones allow neither: only a
+Home Screen web app runs full screen (`manifest.webmanifest`, the apple-mobile-web-app meta tags), so
+the turn card on an iPhone in Safari adds a tip: Share → Add to Home Screen. The title screen fits
+any height: on a short screen its lines get wider and then its type smaller, so Play stays visible.
+**Touch controls** (`#pad` in `index.html`, `pad`/`padKeys`/`updatePad` in `main.js`): a d-pad
+(◀ ▶ ▲ ▼) under the left thumb, eat (hold), rip (hold) and a hurry toggle under the right. They hold
+down the same `keys` the keyboard does (only the ones the pad itself pressed), so the game can't tell
+the difference. Each finger is tracked by pointerId; sliding moves the press, sliding off lets go.
+Shown only on a touch screen while a night is played (not in scenes, cards or fades); the first touch
+turns it on, any key press turns it off. ▲ ▼ dim where there's no trunk to climb. A close-up
+(magnifier) button joins the corner on touch screens. The stats panel sits left of however many
+corner buttons there are (`cornerLeft`, `measureCorner`).
+Plan, agreed with the user: (1) landscape and page basics, done; (2) touch controls, done; (3) taps instead of Enter (sleep button, tappable cards, "tap to skip");
+(4) small-screen layout (compact stats, field notes, title, guide). To try it on a phone, open the
+dev server at the Mac's local IP on the same Wi-Fi.
 
 **Guide.** A ? button fixed in the top-right corner (always there, with the sound button to its left
 from the intro on; the stats panel sits left of both) opens an "Information & guide" panel, modelled on the user's other games (Cross, Camouflage
@@ -191,6 +214,11 @@ smells stronger, and a nearly empty one barely at all. Each species has its own 
 (`scentGlyph`). Scent shows **only while walking** (`SCENT_WALK`), fades when you stop, and is always
 hidden while holding Space (eating). It's banded by distance from the snout (`SCENT_BANDS`). Walking
 nose-first into a nest gives a strong puff. Symbols of what's at the snout float over the head.
+Small screens: scent is drawn in world units, so on a phone (world at ~half a laptop's scale) it
+shrank to smudges. Wisps never draw smaller than at `SCENT_SC` (1.25 px per unit, a laptop) and lines
+never under ~1.4 px. Screens under `SMALL_H` (520 px tall) also draw only a share of each band
+(`SCENT_KEEP`, picked by each wisp's fixed `seed`), the near band bolder, and the nose readout over
+the head at 12–18 px. Laptops and desktops draw exactly as before.
 
 **Field notes** (`FIELD_NOTES`, `fieldNote(id)`, `updateNotes`, `drawNote`). True tamandua facts
 (from the References tab, plus one from the user), just the fact in a soft dark box at the bottom

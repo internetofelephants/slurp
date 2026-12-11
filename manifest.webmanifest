@@ -1,0 +1,9 @@
+{
+  "name": "Tupāra",
+  "short_name": "Tupāra",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#241a16",
+  "theme_color": "#241a16"
+}

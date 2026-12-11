@@ -4,7 +4,7 @@
     {
       "name": "slurp-dev",
       "runtimeExecutable": "sh",
-      "runtimeArgs": ["-c", "exec python3 -m http.server \"${PORT:-8321}\""],
+      "runtimeArgs": ["-c", "exec python3 tools/serve.py"],
       "port": 8321,
       "autoPort": true
     }
