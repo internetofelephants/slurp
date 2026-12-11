@@ -1906,17 +1906,25 @@ function updateNotes(dt) {
 }
 function drawNote() {
   if (!notes.id || game.phase !== 'night') return;
+  const small = ch < SMALL_H;
+  if (small && memOpen && memBtn.on) return;   // on a phone the open nose memory needs the room
   const al = clamp(Math.min(NOTE_SHOW - notes.t, notes.t) / 0.6, 0, 1);
-  ctx.font = '15px system-ui, sans-serif';
-  const lines = wrapText(FIELD_NOTES[notes.id], Math.min(560, cw - 72));
-  const lh = 21, h = 14 + lines.length * lh;
-  const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 44, x = cw / 2, y = ch - 22 - safe.b - h;
+  ctx.font = small ? '13px system-ui, sans-serif' : '15px system-ui, sans-serif';
+  // with the touch controls up, it fits in the gap between the two clusters
+  let x = cw / 2, room = cw - 72;
+  if (pad.shown) {
+    const gl = padRightBtn.getBoundingClientRect().right, gr = hurryBtn.getBoundingClientRect().left;
+    x = (gl + gr) / 2; room = gr - gl - 60;
+  }
+  const lines = wrapText(FIELD_NOTES[notes.id], Math.min(560, room));
+  const lh = small ? 18 : 21, h = (small ? 12 : 14) + lines.length * lh;
+  const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + (small ? 32 : 44), y = ch - (small ? 12 : 22) - safe.b - h;
   ctx.fillStyle = css(pal.ink, 0.55 * al);   // a soft dark box, so it reads over ground or sky
   ctx.beginPath(); ctx.roundRect(x - w / 2, y, w, h, 12); ctx.fill();
   const light = mix(pal.bottom, [255, 255, 255], 0.6);
   ctx.textAlign = 'center';
   ctx.fillStyle = css(light, 0.95 * al);
-  lines.forEach((l, i) => ctx.fillText(l, x, y + 22 + i * lh));
+  lines.forEach((l, i) => ctx.fillText(l, x, y + (small ? 19 : 22) + i * lh));
   ctx.textAlign = 'left';
 }
 
@@ -2856,6 +2864,7 @@ const pad = {
 const padBtns = [...pad.el.querySelectorAll('.tbtn')];
 const hurryBtn = pad.el.querySelector('.pad-hurry');
 const climbBtns = { up: pad.el.querySelector('.pad-up'), down: pad.el.querySelector('.pad-down') };
+const padRightBtn = pad.el.querySelector('.pad-right'), ripBtn = pad.el.querySelector('.pad-rip');
 const zoomBtn = document.getElementById('zoom-btn');
 function padKeys() {
   const on = new Set(pad.fingers.values());
@@ -3256,10 +3265,19 @@ function drawHUD(time, dt, label) {
   }
   if (flash.t > 0) {
     flash.t -= dt;
-    ctx.font = '600 22px ui-rounded, system-ui, sans-serif';
+    const small = ch < SMALL_H;
+    ctx.font = `600 ${small ? 17 : 22}px ui-rounded, system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillStyle = css(pal.ink, Math.min(1, flash.t) * 0.7);
-    label(flash.text, cw / 2, 60);
+    // centred, unless that runs into the stats panel: then centred in the space left of it, in two
+    // lines if one won't fit
+    const tw = ctx.measureText(flash.text).width, l = 120 + safe.l, r = statsBox.x - 14;
+    if (cw / 2 + tw / 2 <= r) label(flash.text, cw / 2, 60 + safe.t);
+    else {
+      let lines = wrapText(flash.text, r - l);
+      if (lines.length > 2) { ctx.font = '600 14px ui-rounded, system-ui, sans-serif'; lines = wrapText(flash.text, r - l); }
+      lines.forEach((t, i) => label(t, (l + r) / 2, (small ? 44 : 60) + safe.t + i * (small ? 21 : 26)));
+    }
     ctx.textAlign = 'left';
   }
   drawShelterHint(label);
@@ -3280,48 +3298,57 @@ function drawHUD(time, dt, label) {
   }
 }
 
-// top right: time till dawn, energy, tonight's ants
+// top right: time till dawn, energy, tonight's ants. On a short screen (a phone held sideways) it's
+// a compact version: narrower, tighter, smaller type.
+const STATS = {
+  full: { W: 170, font: 12, ants: 15, top: 10, t: 26, b1: 32, e: 58, b2: 64, a: 94, h: 94, stung: 112, hs: 112, gap: 18 },
+  compact: { W: 132, font: 11, ants: 13, top: 8, t: 21, b1: 26, e: 43, b2: 48, a: 69, h: 70, stung: 84, hs: 84, gap: 12 },
+};
+const statsBox = { x: 0, y: 0, w: 0, h: 0 };   // where the panel was drawn (messages keep clear of it)
 function drawStats(time, label) {
-  const W = 170, x1 = cornerLeft - 22, x0 = x1 - W;   // clear of the buttons in the corner
+  const L = ch < SMALL_H ? STATS.compact : STATS.full, T = safe.t;
+  const W = L.W, x1 = cornerLeft - 22, x0 = x1 - W;   // clear of the buttons in the corner
+  const ph = game.stings ? L.hs : L.h;
+  Object.assign(statsBox, { x: x0 - 12, y: L.top + T, w: W + 24, h: ph });
   // soft light backing so it reads over dark canopy
   ctx.fillStyle = css(mix(pal.bottom, [255, 255, 255], 0.3), 0.55);
-  ctx.beginPath(); ctx.roundRect(x0 - 12, 10, W + 24, game.stings ? 112 : 94, 10); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(x0 - 12, L.top + T, W + 24, ph, 10); ctx.fill();
   const bar = (y, f, al) => {
     ctx.fillStyle = css(pal.ink, 0.18);
     ctx.fillRect(x0, y, W, 6);
     ctx.fillStyle = css(pal.ink, al);
     ctx.fillRect(x0, y, W * clamp(f, 0, 1), 6);
   };
-  ctx.font = '12px system-ui, sans-serif';
+  ctx.font = `${L.font}px system-ui, sans-serif`;
   ctx.fillStyle = css(pal.ink, 0.7);
   const mmss = (f) => { const s = Math.ceil(f * NIGHT_LEN); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const c = game.clock;
-  label('dusk', x0, 26);
+  label('dusk', x0, L.t + T);
   ctx.textAlign = 'right';
   if (c >= 1) ctx.fillStyle = css(pal.ink, 0.5 + 0.4 * Math.sin(time * 7));
-  label(c < DAWN ? `dawn in ${mmss(DAWN - c)}` : c < 1 ? `sunrise in ${mmss(1 - c)}` : 'daylight — find shelter', x1, 26);
+  label(c < DAWN ? `dawn in ${mmss(DAWN - c)}` : c < 1 ? `sunrise in ${mmss(1 - c)}` : 'daylight — find shelter', x1, L.t + T);
   ctx.textAlign = 'left';
-  bar(32, c, 0.55);
+  bar(L.b1 + T, c, 0.55);
   ctx.fillStyle = css(pal.ink, 0.6);
-  ctx.fillRect(x0 + W * DAWN - 0.5, 30, 1.5, 10);  // when you can bed down
+  ctx.fillRect(x0 + W * DAWN - 0.5, L.b1 - 2 + T, 1.5, 10);  // when you can bed down
 
   const weak = game.energy < WEAK;
   const pulse = weak ? 0.5 + 0.4 * Math.sin(time * 7) : 0.75;
   ctx.fillStyle = css(pal.ink, weak ? pulse : 0.7);
-  label(weak ? 'energy — weak' : 'energy', x0, 58);
-  bar(64, game.energy / E_MAX, pulse);
+  label(weak ? 'energy — weak' : 'energy', x0, L.e + T);
+  bar(L.b2 + T, game.energy / E_MAX, pulse);
 
-  ctx.font = '600 15px ui-rounded, system-ui, sans-serif';
+  ctx.font = `600 ${L.ants}px ui-rounded, system-ui, sans-serif`;
   ctx.fillStyle = css(pal.ink, 0.75);
   ctx.textAlign = 'right';
-  label(`ants tonight  ${game.tonight}`, x1, 94);
+  label(`ants tonight  ${game.tonight}`, x1, L.a + T);
   if (game.stings) {
-    ctx.font = '12px system-ui, sans-serif';
+    ctx.font = `${L.font}px system-ui, sans-serif`;
     ctx.fillStyle = css(pal.ink, 0.7);
-    label(`stung  ×${game.stings}`, x1, 112);
+    label(`stung  ×${game.stings}`, x1, L.stung + T);
   }
   ctx.textAlign = 'left';
-  drawMemoryButton(x0 - 12, (game.stings ? 112 : 94) + 18, W + 24, label);
+  drawMemoryButton(x0 - 12, L.top + T + ph + (L.gap - 10), W + 24, label);
 }
 
 // the nose memory: a button under the stats (once there's anything in it) that opens a list
@@ -3337,22 +3364,36 @@ function drawMemoryButton(x, y, w, label) {
   ctx.fillStyle = css(pal.ink, 0.75);
   label(`nose memory (${known.length})  ${memOpen ? '▴' : '▾'}`, x + 12, y + 17);
   if (!memOpen) return;
-  // the list is wider than the stats panel, so it grows leftwards from the same right edge
-  const top = y + 32, rowH = 22, h = known.length * rowH + 14, px = Math.max(8, x - 80);
+  // the list is wider than the stats panel, so it grows leftwards from the same right edge. If one
+  // column would run off the bottom (a phone), it's two, kept between the touch controls: right of
+  // the d-pad and left of the rip button (so it may reach right of the panel).
+  const small = ch < SMALL_H, top = y + (small ? 30 : 32), rowH = small ? 18 : 22, fnt = small ? 11 : 12;
+  ctx.font = `${fnt}px system-ui, sans-serif`;
+  let colW = Math.max(...known.map((k) => ctx.measureText(`${SCENTS[k].name} — ${verdict(k)}`).width)) + (small ? 46 : 52);
+  const cols = top + known.length * rowH + 14 > ch - 8 - safe.b ? 2 : 1, rows = Math.ceil(known.length / cols);
+  let right = x + w, px = Math.max(8, x - 80);
+  if (cols === 2) {
+    let lo = 8 + safe.l;
+    if (pad.shown) { lo = padRightBtn.getBoundingClientRect().right + 8; right = Math.min(cw - 8 - safe.r, ripBtn.getBoundingClientRect().left - 8); }
+    px = Math.max(lo, right - 2 * colW);
+    colW = Math.min(colW, (right - px) / 2);
+  }
+  const h = rows * rowH + 14;
   ctx.fillStyle = css(mix(pal.bottom, [255, 255, 255], 0.3), 0.75);
-  ctx.beginPath(); ctx.roundRect(px, top, x + w - px, h, 8); ctx.fill();
-  known.forEach((k, i) => {
+  ctx.beginPath(); ctx.roundRect(px, top, right - px, h, 8); ctx.fill();
+  known.forEach((k, j) => {
+    const i = j % rows, cx = px + Math.floor(j / rows) * colW;
     const ry = top + 18 + i * rowH;
     const g = new Path2D();
-    scentGlyph(g, k, px + 18, ry - 4, 5, performance.now() / 500);
+    scentGlyph(g, k, cx + (small ? 16 : 18), ry - 4, small ? 4.5 : 5, performance.now() / 500);
     ctx.save();
     ctx.lineWidth = 2;
     ctx.strokeStyle = tintOn ? scentColor(k, 1) : css(pal.ink, 0.8);
     ctx.stroke(g);
     ctx.restore();
-    ctx.font = '12px system-ui, sans-serif';
+    ctx.font = `${fnt}px system-ui, sans-serif`;
     ctx.fillStyle = css(pal.ink, 0.8);
-    label(`${SCENTS[k].name} — ${verdict(k)}`, px + 36, ry);
+    label(`${SCENTS[k].name} — ${verdict(k)}`, cx + (small ? 32 : 36), ry);
   });
 }
 canvas.addEventListener('click', (e) => {
@@ -3551,14 +3592,24 @@ function drawCard(label) {
   ctx.strokeStyle = css(pal.ink, 0.4);
   const light = mix(pal.bottom, [255, 255, 255], 0.5);
   const prompt = game.phase === 'dawn';   // the last line is the Enter prompt (the rescue card has a button instead)
+  // on a short screen (a phone held sideways) the lines are closer, and the block is centred
+  const small = ch < SMALL_H, step = small ? 23 : 28, gap = small ? 14 : 20, extra = small ? 12 : 18;
+  const fs = small ? [24, 14, 14] : [30, 16, 15];
+  const blockH = fs[0] + gap + (lines.length - 1) * step + (prompt ? extra : 0) + (game.phase === 'rescued' ? 14 + 40 : 0);
+  const y0 = small ? Math.max(fs[0] + 8 + safe.t, (ch - blockH) / 2 + fs[0]) : ch * 0.42;
   lines.forEach((l, i) => {
     const last = prompt && i === lines.length - 1;
-    ctx.font = i === 0 ? '600 30px ui-rounded, system-ui, sans-serif' : last ? '600 15px ui-rounded, system-ui, sans-serif' : '16px system-ui, sans-serif';
+    // shrink a line that's wider than the screen
+    const size = i === 0 ? fs[0] : last ? fs[2] : fs[1];
+    const font = (px) => (i === 0 ? `600 ${px}px ui-rounded, system-ui, sans-serif` : last ? `600 ${px}px ui-rounded, system-ui, sans-serif` : `${px}px system-ui, sans-serif`);
+    ctx.font = font(size);
+    const fit = (cw - 32 - safe.l - safe.r) / ctx.measureText(l).width;
+    if (fit < 1) ctx.font = font(Math.floor(size * fit));
     ctx.fillStyle = css(light, last ? 0.75 : 0.95);
-    label(l, cw / 2, ch * 0.42 + (i === 0 ? 0 : 20 + i * 28) + (last ? 18 : 0));
+    label(l, cw / 2, y0 + (i === 0 ? 0 : gap + i * step) + (last ? extra : 0));
   });
   ctx.textAlign = 'left';
-  if (game.phase === 'rescued') again(ch * 0.42 + 20 + lines.length * 28 + 14);
+  if (game.phase === 'rescued') again(y0 + gap + lines.length * step + 14);
 }
 
 let last = performance.now();

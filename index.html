@@ -127,6 +127,16 @@
     .guide-panel p { margin: 0; }
     .guide-panel { touch-action: pan-y; -webkit-user-select: text; user-select: text; }
     .guide-panel section + section { margin-top: 22px; }
+    /* a phone held sideways: a tighter frame, so the text gets most of the height */
+    @media (max-height: 519px) {
+      #guide { padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+      .guide-dialog { max-width: 640px; }
+      .guide-top { padding: 6px 14px; }
+      .guide-top h3 { font-size: 15px; }
+      .guide-tabs button { padding: 7px 8px; font-size: 14px; }
+      .guide-body { padding: 10px; }
+      .guide-panel { height: calc(100vh - 118px); height: calc(100dvh - 118px); padding: 12px 14px; }
+    }
     .guide-about p + p { margin-top: 12px; }
     .guide-card { padding: 12px 14px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line); }
     .guide-card + .guide-card, h4 + .guide-card { margin-top: 10px; }

@@ -126,8 +126,15 @@ corner buttons there are (`cornerLeft`, `measureCorner`).
 hint becomes a "sleep here" button, scenes get a "skip ›" button bottom right (both drawn by `pill`,
 rects in `sleepBtn`/`skipBtn`, hit-tested with a 10 px margin by `inBtn`), and the dawn card says "tap
 to sleep until dusk" and continues on a tap anywhere (a click does that on desktop too).
-Plan, agreed with the user: (1) landscape and page basics, done; (2) touch controls, done; (3) taps instead of Enter, done;
-(4) small-screen layout (compact stats, field notes, title, guide). To try it on a phone, open the
+**Small-screen layout** (screens under `SMALL_H`, 520 px tall; laptops unchanged): the stats panel is
+compact (`STATS.compact`) and keeps clear of the notch (`statsBox` records where it is). A flash message
+that would run into it is centred in the space left of it, wrapped (and smaller past two lines). Field
+notes are smaller and, with the touch controls up, sit between the two clusters; they're hidden while
+the nose memory is open. The nose memory list goes to two columns when one won't fit, kept right of the
+d-pad and left of rip (on a 568×260 screen it still runs under hurry). The dawn and rescue cards
+tighten and centre, and any line wider than the screen shrinks. The guide's frame tightens
+(`@media (max-height: 519px)`) so the text gets most of the height.
+Plan, agreed with the user: (1) landscape and page basics, done; (2) touch controls, done; (3) taps instead of Enter, done; (4) small-screen layout, done. To try it on a phone, open the
 dev server at the Mac's local IP on the same Wi-Fi.
 
 **Guide.** A ? button fixed in the top-right corner (always there, with the sound button to its left
