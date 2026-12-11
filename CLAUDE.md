@@ -122,7 +122,11 @@ Shown only on a touch screen while a night is played (not in scenes, cards or fa
 turns it on, any key press turns it off. ▲ ▼ dim where there's no trunk to climb. A close-up
 (magnifier) button joins the corner on touch screens. The stats panel sits left of however many
 corner buttons there are (`cornerLeft`, `measureCorner`).
-Plan, agreed with the user: (1) landscape and page basics, done; (2) touch controls, done; (3) taps instead of Enter (sleep button, tappable cards, "tap to skip");
+**Taps instead of Enter** (only while `pad.on`, i.e. after a touch): at a shelter once it's light the
+hint becomes a "sleep here" button, scenes get a "skip ›" button bottom right (both drawn by `pill`,
+rects in `sleepBtn`/`skipBtn`, hit-tested with a 10 px margin by `inBtn`), and the dawn card says "tap
+to sleep until dusk" and continues on a tap anywhere (a click does that on desktop too).
+Plan, agreed with the user: (1) landscape and page basics, done; (2) touch controls, done; (3) taps instead of Enter, done;
 (4) small-screen layout (compact stats, field notes, title, guide). To try it on a phone, open the
 dev server at the Mac's local IP on the same Wi-Fi.
 

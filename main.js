@@ -2541,7 +2541,9 @@ function drawSceneText(label) {
   } else {
     cap('the next evening', 0.5, 4.5, 70);
   }
-  if (scene.done) return;
+  skipBtn.on = false;
+  if (scene.done || fade.action) return;
+  if (pad.on) { pill(skipBtn, 'skip  ›', cw - 16 - safe.r, ch - 26 - safe.b, 'right'); return; }
   ctx.font = '13px system-ui, sans-serif';
   ctx.textAlign = 'right';
   ctx.fillStyle = css(pal.ink, 0.5);
@@ -2960,7 +2962,25 @@ function drawShelters(viewHalf) {
   }
 }
 // hint over the shelter you're at, in screen space so it stays a readable size at any zoom
+// On a touch screen the Enter prompts become buttons drawn on the canvas: "sleep here" at a shelter
+// and "skip" in scenes (the dawn card is tapped anywhere). Each keeps its last rect for the click handler.
+const sleepBtn = { on: false }, skipBtn = { on: false };
+const inBtn = (b, mx, my, pad = 10) => b.on && mx >= b.x - pad && mx <= b.x + b.w + pad && my >= b.y - pad && my <= b.y + b.h + pad;
+function pill(b, text, x, y, align, strong) {   // y is the text baseline; align 'center' or 'right'
+  ctx.font = '600 15px ui-rounded, system-ui, sans-serif';
+  const w = ctx.measureText(text).width + 28, h = 34;
+  const bx = align === 'right' ? x - w : x - w / 2, by = y - 22;
+  ctx.fillStyle = css(mix(pal.bottom, [255, 255, 255], 0.5), strong ? 0.9 : 0.6);
+  ctx.beginPath(); ctx.roundRect(bx, by, w, h, 17); ctx.fill();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = css(pal.ink, 0.85);
+  ctx.fillText(text, bx + w / 2, by + 22);
+  ctx.textAlign = 'left';
+  Object.assign(b, { on: true, x: bx, y: by, w, h });
+}
+
 function drawShelterHint(label) {
+  sleepBtn.on = false;
   const s = game.phase === 'night' && !fade.action ? shelterHere() : null;
   if (!s) return;
   const wx = s.kind === 'tree' ? s.x : s.ex, wy = s.kind === 'tree' ? s.y - 24 : s.y - 40;
@@ -2968,6 +2988,7 @@ function drawShelterHint(label) {
   ctx.font = '600 13px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = css(pal.ink, 0.85);
+  if (pad.on && game.clock >= DAWN) { pill(sleepBtn, 'sleep here', x, y, 'center', true); return; }
   label(game.clock >= DAWN ? 'Enter  sleep here' : 'a place to sleep, once it gets light', x, y);
   ctx.textAlign = 'left';
 }
@@ -3340,11 +3361,15 @@ canvas.addEventListener('click', (e) => {
   const tb = titleBtnAt(mx, my);
   if (tb) { tb.act(); return; }
   if (againAt(mx, my)) { onEnter(); return; }
-  if (memBtn.on && mx >= memBtn.x && mx <= memBtn.x + memBtn.w && my >= memBtn.y && my <= memBtn.y + memBtn.h) memOpen = !memOpen;
+  if (memBtn.on && mx >= memBtn.x && mx <= memBtn.x + memBtn.w && my >= memBtn.y && my <= memBtn.y + memBtn.h) { memOpen = !memOpen; return; }
+  // taps for what Enter does: sleep at a shelter, skip a scene, and the dawn card anywhere
+  if (game.phase === 'night' && game.clock >= DAWN && inBtn(sleepBtn, mx, my)) onEnter();
+  else if ((game.phase === 'intro' || game.phase === 'rescued' || game.phase === 'free') && !scene.done && inBtn(skipBtn, mx, my)) onEnter();
+  else if (game.phase === 'dawn') onEnter();
 });
 canvas.addEventListener('mousemove', (e) => {
   const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
-  const over = (memBtn.on && mx >= memBtn.x && mx <= memBtn.x + memBtn.w && my >= memBtn.y && my <= memBtn.y + memBtn.h) || titleBtnAt(mx, my) || againAt(mx, my);
+  const over = (memBtn.on && mx >= memBtn.x && mx <= memBtn.x + memBtn.w && my >= memBtn.y && my <= memBtn.y + memBtn.h) || titleBtnAt(mx, my) || againAt(mx, my) || game.phase === 'dawn';
   canvas.style.cursor = over ? 'pointer' : '';
 });
 
@@ -3496,7 +3521,7 @@ function drawCard(label) {
       `ants eaten tonight  ${game.tonight}  ·  ${fed ? 'well fed' : 'still hungry'}`,
       `energy  ${Math.round(game.energy)}%  ·  stung ${game.stings === 1 ? 'once' : `${game.stings} times`}`,
       ...(learned.length ? [`your nose will remember: ${learned.join(', ')}  (see the nose memory panel)`] : []),
-      'press Enter to sleep until dusk',
+      pad.on ? 'tap to sleep until dusk' : 'press Enter to sleep until dusk',
     ];
   } else if (game.phase === 'rescued') {
     lines = [
