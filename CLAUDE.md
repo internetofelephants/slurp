@@ -145,7 +145,8 @@ and scrolling if needed. It's HTML over the canvas, with the markup and content 
 (`openGuide`/`closeGuide`/`guideTab`) in `main.js`. It grows out of whatever opened it. The game
 pauses while it's open (`frame` skips the updates), and keys go to it: Esc or `?` closes it.
 Instructions explain the rules and keys but never which smells are good. The keys list leaves out
-C, M and H (the user asked). The on-screen help lines start hidden (`helpOn` false; H shows them). About is the user's own text (credits, why tamanduas, the AI note), signed Kalindi and Gautam.
+C, M and H (the user asked). On a touch screen (`pointer: coarse`) the Instructions show a "Touch controls" card
+instead of "Keys", and the night text says tap "sleep here" (CSS classes `for-touch` / `for-keys`). The on-screen help lines start hidden (`helpOn` false; H shows them). About is the user's own text (credits, why tamanduas, the AI note), signed Kalindi and Gautam.
 
 **Scenes.** Both are lists of steps (timed `d`, or `until()`) played by `playScene`/`updateScene`
 and shared helpers (`walkIn`, `walkOff`). Captions show and the HUD is hidden during them, and Enter

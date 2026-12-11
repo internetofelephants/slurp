@@ -142,6 +142,9 @@
     .guide-card + .guide-card, h4 + .guide-card { margin-top: 10px; }
     .guide-keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin-top: 6px; }
     .guide-keys kbd { font: 600 13px var(--round); color: var(--strong); white-space: nowrap; }
+    /* the guide speaks to how you're playing: keys on a laptop, the on-screen buttons on a touch screen */
+    @media (pointer: fine), (pointer: none) { .for-touch { display: none; } }
+    @media (pointer: coarse) { .for-keys { display: none; } }
     .guide-card a {
       font: 600 14px var(--round); color: var(--strong);
       text-decoration: underline; text-decoration-color: rgba(255, 236, 214, 0.3); text-underline-offset: 3px;
@@ -234,7 +237,7 @@
         <div class="guide-panel" id="guide-instructions" role="tabpanel" aria-labelledby="guide-tab-instructions">
           <div class="guide-card">
             <h4>The night</h4>
-            <p>Forage from dusk until dawn. When it starts to get light, find a shelter and press Enter (on a touch screen, tap “sleep here”) to sleep through the day. Caught out after sunrise, you lose energy fast.</p>
+            <p>Forage from dusk until dawn. When it starts to get light, find a shelter and <span class="for-keys">press Enter</span><span class="for-touch">tap “sleep here”</span> to sleep through the day. Caught out after sunrise, you lose energy fast.</p>
           </div>
           <div class="guide-card">
             <h4>Energy</h4>
@@ -248,7 +251,7 @@
             <h4>Shelters</h4>
             <p>Tamanduas sleep in tree hollows, abandoned burrows and hollow logs. Find those to sleep during the day.</p>
           </div>
-          <div class="guide-card">
+          <div class="guide-card for-keys">
             <h4>Keys</h4>
             <div class="guide-keys">
               <kbd>← →</kbd><span>walk</span>
@@ -259,6 +262,20 @@
               <kbd>Shift</kbd><span>hurry</span>
               <kbd>Enter</kbd><span>sleep in a shelter, once it gets light</span>
               <kbd>Z</kbd><span>close-up</span>
+              <kbd>?</kbd><span>this guide</span>
+            </div>
+          </div>
+          <div class="guide-card for-touch">
+            <h4>Touch controls</h4>
+            <div class="guide-keys">
+              <kbd>◀ ▶</kbd><span>walk</span>
+              <kbd>▲ ▼</kbd><span>climb at a trunk (they light up where there’s one to climb)</span>
+              <kbd>◀ ▶ on a trunk</kbd><span>step onto a branch</span>
+              <kbd>rip</kbd><span>rip into a nest (hold to keep ripping)</span>
+              <kbd>hold eat</kbd><span>eat ants</span>
+              <kbd>hurry</kbd><span>tap to hurry, tap again to walk</span>
+              <kbd>sleep here</kbd><span>appears at a shelter once it gets light</span>
+              <kbd>magnifier</kbd><span>close-up</span>
               <kbd>?</kbd><span>this guide</span>
             </div>
           </div>
