@@ -1933,7 +1933,7 @@ function drawNote() {
 // The effects were chosen on tools/sounds.html, which has the other variants. The audio starts on the first key or
 // click (browsers won't play before one), and M mutes everything.
 const SOUND_VOL = 0.7;
-const sound = { ac: null, out: null, kit: null, muted: false };
+const sound = { ac: null, out: null, kit: null, music: null, muted: false };
 try { sound.muted = localStorage.getItem('tupara-muted') === '1'; } catch (e) {}
 function wakeAudio() {
   if (!sound.ac) {
@@ -1945,8 +1945,8 @@ function wakeAudio() {
     const comp = sound.ac.createDynamicsCompressor();   // a safety net against sudden peaks
     sound.out.connect(comp); comp.connect(sound.ac.destination);
     sound.kit = makeSfx(sound.ac, sound.out);
-    startAmbience(sound.ac, sound.out);
-  }
+    sound.music = startAmbience(sound.ac, sound.out);
+  } else if (sound.music) sound.music();
   if (sound.ac.state === 'suspended') sound.ac.resume();
 }
 function sfx(name) {
@@ -1968,36 +1968,37 @@ function showSound() {
 }
 showSound();
 soundBtn.addEventListener('click', (e) => { e.currentTarget.blur(); wakeAudio(); toggleMute(); });
-// The soundtrack, for now: a field recording of a Borneo rainforest canopy
-// (audio/borneo-canopy.mp3, 3 min), standing in until better music is found (the generated piece
-// was too sad; it's still on tools/sounds.html as D). The recording fades in and out at its ends, so
-// only its steady middle (a…b s) loops, each pass crossfading into the next over `xfade` s
-// (equal-power), and it never cuts. It's quiet as recorded, so `gain` lifts it to sit just under the
-// effects. Passes are scheduled ahead by a 1 s timer (further ahead while the tab is hidden).
-const AMBIENCE = { src: 'audio/borneo-canopy.mp3', a: 7, b: 172, xfade: 5, gain: 3.75 };
+// The soundtrack, for now: a field recording of a Borneo rainforest canopy, standing in until better
+// music is found (the generated piece was too sad; it's still on tools/sounds.html as D).
+// audio/borneo-canopy-loop.m4a is cut to loop by itself (tools/loop.py): the steady middle of the
+// 3 min recording, with its last 5 s blended into its first 5 s, so the end runs straight on into the
+// start and the browser's own looping player can play it. That streams the file; decoding it into
+// memory instead held about 64 MB, a lot for a phone tab. The player runs through the audio graph: the
+// recording is quiet, so `gain` lifts it to sit just under the effects, and the mute applies to it too.
+// Phones only let a player start from a tap or key, and may pause it when the page is hidden, so
+// every wakeAudio() calls the function this returns, which starts it again if it has stopped.
+const AMBIENCE = { src: 'audio/borneo-canopy-loop.m4a', gain: 3.75 };
 function startAmbience(ac, out) {
-  const bus = ac.createGain();
+  const el = new Audio();
+  el.loop = true;
+  el.preload = 'auto';
+  el.src = AMBIENCE.src;
+  const fade = ac.createGain(), bus = ac.createGain();
+  fade.gain.value = 0;
   bus.gain.value = AMBIENCE.gain;
+  ac.createMediaElementSource(el).connect(fade);
+  fade.connect(bus);
   bus.connect(out);
-  fetch(AMBIENCE.src).then((res) => res.arrayBuffer()).then((ab) => ac.decodeAudioData(ab)).then((buf) => {
-    const { a, b, xfade } = AMBIENCE, len = b - a, N = 64;
-    const up = new Float32Array(N), down = new Float32Array(N);
-    for (let i = 0; i < N; i++) { up[i] = Math.sin((i / (N - 1)) * Math.PI / 2); down[i] = Math.cos((i / (N - 1)) * Math.PI / 2); }
-    let next = ac.currentTime + 0.1, first = true;
-    function pass(t) {
-      const s = ac.createBufferSource(), g = ac.createGain();
-      s.buffer = buf; s.connect(g); g.connect(bus);
-      if (first) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(1, t + 4); first = false; }
-      else g.gain.setValueCurveAtTime(up, t, xfade);
-      g.gain.setValueCurveAtTime(down, t + len - xfade, xfade);
-      s.start(t, a, len);
-    }
-    function tick() {
-      while (next < ac.currentTime + (document.hidden ? 75 : 10)) { pass(next); next += len - xfade; }
-    }
-    tick();
-    setInterval(tick, 1000);
-  }).catch(() => {});   // no soundtrack if it can't load (e.g. the page was opened as a file)
+  el.addEventListener('playing', () => {   // the first time sound comes out, it fades in
+    const t = ac.currentTime;
+    fade.gain.setValueAtTime(0.0001, t);
+    fade.gain.linearRampToValueAtTime(1, t + 4);
+  }, { once: true });
+  // no soundtrack if it can't load; if the start is refused (not from a tap), the next wake tries again
+  const wake = () => { if (el.paused) { const r = el.play(); if (r) r.catch(() => {}); } };
+  wake();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+  return wake;
 }
 function makeSfx(ac, out) {
   const r = (a, b) => a + (b - a) * Math.random();

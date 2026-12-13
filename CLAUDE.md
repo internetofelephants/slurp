@@ -34,7 +34,7 @@ The name "Snoutrageous" belongs to a different game. Don't use it here.
 
 ## Running and testing
 - `index.html` + `main.js`, no build step. Dev server: `.claude/launch.json` → `slurp-dev`
-  (`tools/serve.py`: python's http.server with `Cache-Control: no-store`, on `$PORT` if set, else
+  (`tools/serve.py`: python's http.server with `Cache-Control: no-store` and Range requests, on `$PORT` if set, else
   8321; without it a phone mixed a cached old `index.html` with a new `main.js` and crashed). `autoPort` is on, so if another
   session already holds 8321 you get a free port instead. Nothing depends on the port.
 - `index.html` loads `main.js?v=<timestamp>` because the dev server lets the browser cache stale code.
@@ -88,14 +88,24 @@ it), and `bees` (a marimba run, the first time a hive gives honey each night, vi
 audio starts on the first key or click. The sound button beside the ? (hidden on the title screen;
 `soundBtn`, `showSound`) or M mutes everything (effects and music), and that's remembered in localStorage.
 **Soundtrack** (`startAmbience`, `AMBIENCE`): for now a field recording, not music. The generated
-piece (D on the audition page) was too sad in play, so the user chose to stand in
-`audio/borneo-canopy.mp3` (Borneo rainforest canopy, 3 min) until better music is found. It's the
-game's only asset file. The recording fades in and out at its ends, so only its steady middle
-(7–172 s) loops, each pass crossfading into the next over 5 s (equal power). It's quiet as
-recorded, so it gets ×3.75 to sit under the effects (rms ~0.019; ×5 drowned them out). It's fetched and decoded after
-the first key or click, and passes are scheduled ahead by a 1 s timer (75 s ahead while the tab is
-hidden). It needs the page served over http (it can't load from a file:// page; the game then just
-runs without it).
+piece (D on the audition page) was too sad in play, so the user chose to stand in a recording of a
+Borneo rainforest canopy until better music is found. `audio/borneo-canopy-loop.m4a` is the game's
+only asset file: 160 s, cut to loop by itself. The 3 min original fades in and out at its ends, so
+the file is its steady middle (7–172 s) with the last 5 s blended into the first 5 s (equal power),
+and the end runs straight on into the start. The browser's own looping `<audio>` player streams it
+(decoded into memory instead, the original held about 64 MB, a lot for a phone tab), as Camouflage
+Captcha does. The player runs through the audio graph: the recording is quiet, so it gets ×3.75 to
+sit under the effects (rms ~0.019; ×5 drowned them out), and the mute applies. Phones only let a
+player start from a tap or key and may pause it when the page is hidden, so every `wakeAudio()`
+calls `sound.music()`, which starts it again if it has stopped.
+Known flaw: Chrome leaves about 15 ms of silence each time the file wraps (measured; an
+uncompressed file doesn't have it, so it comes from restarting the AAC decoder). Safari and real
+phones haven't been tried.
+To recut it from the original mp3 (in git history): `afconvert -f WAVE -d LEI16 in.mp3 full.wav`,
+`python3 tools/loop.py full.wav loop.wav 7 172 5`, `afconvert -f m4af -d aac -b 160000 -q 127
+loop.wav loop.m4a`, then `python3 tools/gapless.py loop.m4a out.m4a <priming> <valid frames>` (the
+two numbers from `afinfo loop.m4a`), which writes the edit list Chrome needs to skip the encoder's
+padding. The server must answer Range requests for the player to seek (`tools/serve.py` does).
 `tools/sounds.html` is the audition page, with three variants of each and the user's picks
 (eat A, rip B, sting C, shelter B, snap A, bees C; music D was used, then replaced by the recording). Try new sounds there first.
 
