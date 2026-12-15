@@ -1393,24 +1393,22 @@ function drawWelts(dt) {
   }
 }
 
-// On a small screen the tongue is drawn bigger than life, or it's a hairline nobody sees: never thinner
-// on screen than on a laptop (the world scale SCENT_SC, as for the scent), and half as thick again on
-// a phone (under SMALL_H). A flick at nothing also reaches as far on screen as on a laptop; a flick at an
-// ant still ends on the ant. Laptops and desktops draw exactly as before.
-function tongueScale() {
-  const k = Math.max(1, SCENT_SC / sc);
-  return { len: k, wide: k * (ch < SMALL_H ? 1.5 : 1) };
+// On a small screen the tongue would be a hairline nobody sees, so it's never thinner than 2.6 px on
+// screen (its width in world units, which is what a tall laptop window shows or more). Its length
+// is true to the world on every screen.
+function tongueWide() {
+  return Math.max(1, 1 / sc);
 }
 function drawTongue() {
   const tg = a.tongue;
   if (tg.t < 0) return;
-  const k = tongueScale();
+  const k = tongueWide();
   const tip = snoutPoint(1);
-  const aim = tg.target ? { x: tg.target.wx, y: tg.target.wy } : { x: tip.x + (tg.aim.x - tip.x) * k.len, y: tip.y + (tg.aim.y - tip.y) * k.len };
+  const aim = tg.target ? { x: tg.target.wx, y: tg.target.wy } : tg.aim;
   const e = tongueReach(tg.t);
   const ex = lerp(tip.x, aim.x, e), ey = lerp(tip.y, aim.y, e);
   ctx.strokeStyle = TONGUE;
-  ctx.lineWidth = 2.6 * k.wide;
+  ctx.lineWidth = 2.6 * k;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(tip.x, tip.y);
@@ -1419,7 +1417,7 @@ function drawTongue() {
   if (tg.caught) {
     ctx.fillStyle = css(pal.ink);
     ctx.beginPath();
-    ctx.ellipse(ex, ey, 2 * k.wide, 1.5 * k.wide, 0, 0, TAU);
+    ctx.ellipse(ex, ey, 2 * k, 1.5 * k, 0, 0, TAU);
     ctx.fill();
   }
 }
@@ -1918,22 +1916,42 @@ function drawNote() {
   const small = ch < SMALL_H;
   if (small && memOpen && memBtn.on) return;   // on a phone the open nose memory needs the room
   const al = clamp(Math.min(NOTE_SHOW - notes.t, notes.t) / 0.6, 0, 1);
-  ctx.font = small ? '13px system-ui, sans-serif' : '15px system-ui, sans-serif';
   // with the touch controls up, it fits in the gap between the two clusters
-  let x = cw / 2, room = cw - 72;
+  let x = cw / 2, gap = cw - 12;
   if (pad.shown) {
     const gl = padRightBtn.getBoundingClientRect().right, gr = hurryBtn.getBoundingClientRect().left;
-    x = (gl + gr) / 2; room = gr - gl - 60;
+    x = (gl + gr) / 2; gap = gr - gl;
   }
-  const lines = wrapText(FIELD_NOTES[notes.id], Math.min(560, room));
-  const lh = small ? 18 : 21, h = (small ? 12 : 14) + lines.length * lh;
-  const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + (small ? 32 : 44), y = ch - (small ? 12 : 22) - safe.b - h;
+  // The tamandua's feet on screen. A small screen puts the note all the way down, in the dark of the
+  // floor under them; if it would still reach the feet there (a long note on a narrow phone), it is
+  // set tighter: smaller type, closer lines, nearer the buttons. Only a note that covers the
+  // tamandua even so goes to the top instead, under the stats, with the whole width to itself.
+  const tx = cw / 2 + (a.rx - cam.x) * sc, ty = ch * HORIZON + (a.ry - cam.y) * sc;
+  const text = FIELD_NOTES[notes.id];
+  let lines, lh, h, w, y, base;
+  const lay = (px, lineH, room, padY, padX, bottom) => {
+    ctx.font = `${px}px system-ui, sans-serif`;
+    lines = wrapText(text, Math.min(560, room));
+    lh = lineH; base = padY / 2 + px;
+    h = padY + lines.length * lh;
+    w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + padX;
+    y = ch - bottom - safe.b - h;
+  };
+  if (!small) lay(15, 21, gap - 60, 14, 44, 22);
+  else {
+    lay(13, 18, gap - 60, 12, 32, 4);
+    if (y < ty + 4) lay(12, 15, gap - 28, 8, 20, 3);
+    if (y < ty - 6 * sc && Math.abs(tx - x) < w / 2 + 60 * sc) {
+      lay(13, 18, cw - 72, 12, 32, 4);
+      x = cw / 2; y = safe.t + STATS.compact.top + STATS.compact.hs + 10;
+    }
+  }
   ctx.fillStyle = css(pal.ink, 0.55 * al);   // a soft dark box, so it reads over ground or sky
   ctx.beginPath(); ctx.roundRect(x - w / 2, y, w, h, 12); ctx.fill();
   const light = mix(pal.bottom, [255, 255, 255], 0.6);
   ctx.textAlign = 'center';
   ctx.fillStyle = css(light, 0.95 * al);
-  lines.forEach((l, i) => ctx.fillText(l, x, y + (small ? 19 : 22) + i * lh));
+  lines.forEach((l, i) => ctx.fillText(l, x, y + base + i * lh));
   ctx.textAlign = 'left';
 }
 
@@ -2897,6 +2915,7 @@ pad.el.addEventListener('pointerdown', (e) => {
   if (!b) return;
   e.preventDefault();
   wakeAudio();
+  if (e.isPrimary) pad.fingers.clear();
   if (b === hurryBtn) pad.hurry = !pad.hurry;
   else pad.fingers.set(e.pointerId, b);
   padKeys();
@@ -2909,6 +2928,14 @@ addEventListener('pointermove', (e) => {
 const lift = (e) => { if (pad.fingers.delete(e.pointerId)) padKeys(); };
 addEventListener('pointerup', lift);
 addEventListener('pointercancel', lift);
+// A lift can go missing (the page going full screen or turning mid-tap, a mouse let go outside the
+// game's frame), which would leave a button held and the tamandua planted, licking. So a button never
+// outlives the touches: with no finger left on the screen nothing is held, and the first finger of a
+// new touch starts from nothing held.
+const noTouchLeft = (e) => { if (!e.touches.length && pad.fingers.size) { pad.fingers.clear(); padKeys(); } };
+document.addEventListener('touchend', noTouchLeft, { passive: true });
+document.addEventListener('touchcancel', noTouchLeft, { passive: true });
+document.addEventListener('fullscreenchange', () => { if (pad.fingers.size) { pad.fingers.clear(); padKeys(); } });
 addEventListener('blur', padRelease);
 document.addEventListener('touchstart', () => { pad.on = true; }, { passive: true });
 zoomBtn.addEventListener('click', (e) => { e.currentTarget.blur(); wakeAudio(); closeUp = !closeUp; });

@@ -241,9 +241,16 @@ shrank to smudges. Wisps never draw smaller than at `SCENT_SC` (1.25 px per unit
 never under ~1.4 px. Screens under `SMALL_H` (520 px tall) also draw only a share of each band
 (`SCENT_KEEP`, picked by each wisp's fixed `seed`), the near band bolder, and the nose readout over
 the head at 12–18 px. Laptops and desktops draw exactly as before.
-The **tongue** gets the same treatment (`tongueScale`): never thinner on screen than on a laptop, and
-half as thick again under `SMALL_H` (it was a 1.7 px hairline on a phone, about 5 px now), and a
-flick at nothing reaches as far on screen as on a laptop. A flick at an ant still ends on the ant.
+The **tongue** is only kept visible (`tongueWide`): never thinner than 2.6 px on screen (a hairline
+of 1.7 px on a phone before), and its length is true to the world on every screen. A version three
+times as thick and twice as long on a phone was too big (owner, 2026-12-15).
+**Touch buttons let go by themselves**: a lift can go missing (full screen or a turn mid-tap, a mouse
+let go outside the frame), so with no finger left on the screen nothing is held, and the first finger
+of a new touch starts from nothing held. Reported as "stuck after tapping eat a few times"; not
+reproduced in an emulated phone, so this may not be the whole cause.
+**Field notes on a small screen** sit all the way down, in the dark of the floor under the
+tamandua's feet (owner, 2026-12-15); a note that would still reach the feet is set tighter (12 px,
+closer lines, nearer the buttons), and only one that covers the tamandua even so goes under the stats.
 
 **Field notes** (`FIELD_NOTES`, `fieldNote(id)`, `updateNotes`, `drawNote`). True tamandua facts
 (from the References tab, plus one from the user), just the fact in a soft dark box at the bottom
