@@ -248,6 +248,10 @@ times as thick and twice as long on a phone was too big (owner, 2026-12-15).
 let go outside the frame), so with no finger left on the screen nothing is held, and the first finger
 of a new touch starts from nothing held. Reported as "stuck after tapping eat a few times"; not
 reproduced in an emulated phone, so this may not be the whole cause.
+**A tap on eat gives one whole lick** (owner, 2026-12-15): eating is a hold, but each press owes one
+lick (`eatPressed`, `a.lickOwed`), noted when the press happens, so the snout goes down and the tongue
+comes out even if the button is let go at once. Taps faster than a lick takes (about half a second)
+do not queue up: six taps in a second give about three licks.
 **Field notes on a small screen** sit all the way down, in the dark of the floor under the
 tamandua's feet (owner, 2026-12-15); a note that would still reach the feet is set tighter (12 px,
 closer lines, nearer the buttons), and only one that covers the tamandua even so goes under the stats.

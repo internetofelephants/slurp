@@ -839,6 +839,7 @@ addEventListener('keydown', (e) => {
   keys[e.code] = true;
   wakeAudio();
   if (e.repeat) return;
+  if (e.code === 'Space' || e.code === 'KeyE') eatPressed();
   if (e.key === '?') openGuide();
   if (e.code === 'KeyM') toggleMute();
   if (e.code === 'Enter') onEnter();
@@ -852,6 +853,11 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyC') { tintOn = !tintOn; flash = { text: tintOn ? 'scent tint on' : 'scent tint off', t: 1.2 }; }
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
+// A press of eat, from the keyboard or the touch button. It is noted here, when it happens, because
+// a quick tap can go down and up again between two frames and the game would never see it held.
+function eatPressed() {
+  if (game.phase === 'night' && !fade.action) a.lickOwed = 1.2;
+}
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
 // the tamandua only takes orders while a night is under way (in a scene, the scene steers it)
@@ -868,7 +874,13 @@ function updateTamandua(dt, time) {
   const h = (held('ArrowRight', 'KeyD') ? 1 : 0) - (held('ArrowLeft', 'KeyA') ? 1 : 0);
   const v = (held('ArrowUp', 'KeyW') ? 1 : 0) - (held('ArrowDown', 'KeyS') ? 1 : 0);
   const clawKey = held('KeyX', 'KeyF');
-  const sniffing = held('Space', 'KeyE') && !clawKey;
+  // Eating is a hold, but a tap counts too: each press owes one whole lick (`eatPressed`), so the snout goes down
+  // and the tongue comes out even when the button is let go at once (the snout takes a moment to
+  // lower, and a short tap used to end before it got there). The debt lapses if no lick could start.
+  const eatKey = held('Space', 'KeyE') && !clawKey;
+  a.lickOwed = clawKey || a.flinch > 0 ? 0 : Math.max(0, (a.lickOwed || 0) - dt);
+  a.tapLick = !!a.tapLick && a.tongue.t >= 0;   // the owed lick, in flight
+  const sniffing = eatKey || a.lickOwed > 0 || a.tapLick;
   // ripping and licking both need the tamandua planted
   const still = sniffing || clawKey || a.claw.t >= 0;
   // running low on energy: too tired to hurry
@@ -1273,6 +1285,7 @@ function updateTongue(dt, time, sniffing) {
       if (d < bd) { bd = d; best = ant; }
     }
     tg.t = 0; tg.target = best; tg.caught = false;
+    if (a.lickOwed > 0) { a.lickOwed = 0; a.tapLick = true; }
     if (best) {
       tg.dur = 0.32;
     } else {
@@ -2899,6 +2912,7 @@ function padKeys() {
   const down = new Set([...on].filter(Boolean).map((b) => b.dataset.key));
   if (pad.hurry) down.add('ShiftLeft');
   for (const k of pad.pressed) if (!down.has(k)) keys[k] = false;   // only what the pad itself pressed
+  if (down.has('Space') && !pad.pressed.has('Space')) eatPressed();
   for (const k of down) keys[k] = true;
   pad.pressed = down;
   for (const b of padBtns) b.classList.toggle('down', on.has(b));
