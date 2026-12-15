@@ -1393,15 +1393,24 @@ function drawWelts(dt) {
   }
 }
 
+// On a small screen the tongue is drawn bigger than life, or it's a hairline nobody sees: never thinner
+// on screen than on a laptop (the world scale SCENT_SC, as for the scent), and half as thick again on
+// a phone (under SMALL_H). A flick at nothing also reaches as far on screen as on a laptop; a flick at an
+// ant still ends on the ant. Laptops and desktops draw exactly as before.
+function tongueScale() {
+  const k = Math.max(1, SCENT_SC / sc);
+  return { len: k, wide: k * (ch < SMALL_H ? 1.5 : 1) };
+}
 function drawTongue() {
   const tg = a.tongue;
   if (tg.t < 0) return;
+  const k = tongueScale();
   const tip = snoutPoint(1);
-  const aim = tg.target ? { x: tg.target.wx, y: tg.target.wy } : tg.aim;
+  const aim = tg.target ? { x: tg.target.wx, y: tg.target.wy } : { x: tip.x + (tg.aim.x - tip.x) * k.len, y: tip.y + (tg.aim.y - tip.y) * k.len };
   const e = tongueReach(tg.t);
   const ex = lerp(tip.x, aim.x, e), ey = lerp(tip.y, aim.y, e);
   ctx.strokeStyle = TONGUE;
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 2.6 * k.wide;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(tip.x, tip.y);
@@ -1410,7 +1419,7 @@ function drawTongue() {
   if (tg.caught) {
     ctx.fillStyle = css(pal.ink);
     ctx.beginPath();
-    ctx.ellipse(ex, ey, 2, 1.5, 0, 0, TAU);
+    ctx.ellipse(ex, ey, 2 * k.wide, 1.5 * k.wide, 0, 0, TAU);
     ctx.fill();
   }
 }

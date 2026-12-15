@@ -241,6 +241,9 @@ shrank to smudges. Wisps never draw smaller than at `SCENT_SC` (1.25 px per unit
 never under ~1.4 px. Screens under `SMALL_H` (520 px tall) also draw only a share of each band
 (`SCENT_KEEP`, picked by each wisp's fixed `seed`), the near band bolder, and the nose readout over
 the head at 12–18 px. Laptops and desktops draw exactly as before.
+The **tongue** gets the same treatment (`tongueScale`): never thinner on screen than on a laptop, and
+half as thick again under `SMALL_H` (it was a 1.7 px hairline on a phone, about 5 px now), and a
+flick at nothing reaches as far on screen as on a laptop. A flick at an ant still ends on the ant.
 
 **Field notes** (`FIELD_NOTES`, `fieldNote(id)`, `updateNotes`, `drawNote`). True tamandua facts
 (from the References tab, plus one from the user), just the fact in a soft dark box at the bottom
