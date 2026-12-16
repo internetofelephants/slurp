@@ -1,4 +1,4 @@
-# Tupāra
+# Tupãra
 
 A browser game (formerly "Slurp"; the repo, folder and dev-server name still say slurp): a young rescued tamandua (lesser anteater) is released into the forest and must
 survive **three nights** on its own. Each night it forages from dusk to dawn, learning which ants
@@ -110,7 +110,7 @@ padding. The server must answer Range requests for the player to seek (`tools/se
 (eat A, rip B, sting C, shelter B, snap A, bees C; music D was used, then replaced by the recording). Try new sounds there first.
 
 **Title screen.** Shown once per page load, over the dusk forest with the intro waiting behind it.
-It tells the story: the player is **Tupāra**, rescued from a forest fire as a baby and raised at the
+It tells the story: the player is **Tupãra**, rescued from a forest fire as a baby and raised at the
 rescue center (`STORY`, the user's own wording). Play or Enter fades the text away (`title.leaving`) and the intro starts, with no fade to black.
 Buttons are drawn on the canvas (`title.btns`, hit-tested in the click handler). "? how to play" opens the guide.
 
@@ -166,7 +166,7 @@ skips them (`skipIntro` / `endScene`). The rescuer is one person with a cap and 
 beam is a pale cone) walks in carrying the tamandua in a travel cage, kneels, sets it down and
 lifts the guillotine door. The tamandua walks out to `START_X`, driven by the `puppet` keys that
 `held()` reads outside the night, and then control hands over (`handOver`) and night 1 starts. The
-rescuer keeps going on their own: they stand, pick up the cage, give Tupāra a gentle wave with
+rescuer keeps going on their own: they stand, pick up the cage, give Tupãra a gentle wave with
 their free hand (`hand2`), and walk off left. The script is
 `INTRO_STEPS`. While `cage.holds`, `holdTamandua()` pins the tamandua inside, and `a.curl` curls
 its tail.
@@ -187,7 +187,7 @@ wakes at its shelter, climbs down if it slept in a tree hollow, and walks away f
 1.15× by lending its pose to `drawTamandua` in `drawMate`) comes the other way. They meet nose to
 nose (`greet`). Then the mate leads to the nearest tree and they climb it together, one up each side
 of the trunk (`mate.climb`; `updateMate` walks and climbs). The picture fades as they go up. Then "5 months later" shows over
-the dark (`scene.later`, drawn after the fade), and the picture comes up on Tupāra walking right at
+the dark (`scene.later`, drawn after the fade), and the picture comes up on Tupãra walking right at
 `LATER_X` with a baby on her back (`a.baby` → `drawBaby`, drawn in her body frame so it rocks
 with her waddle; `drawAs` lends a pose to `drawTamandua`, shared with the mate). The camera
 stops and she walks off screen, then it fades to a card with only a "play again" button (`againBtn`; Enter works too).

@@ -1,4 +1,4 @@
-// Tupāra — a young tamandua's first three nights in the wild.
+// Tupãra — a young tamandua's first three nights in the wild.
 // Everything is drawn procedurally on one canvas: dark shapes against a light sky.
 
 const canvas = document.getElementById('c');
@@ -2368,7 +2368,7 @@ function drawAs(p, time) {
 function drawMate(time) {
   if (mate.on) drawAs(mate, time);
 }
-// Tupāra's baby, lying along her back (drawn in her body's local frame, so its size is relative
+// Tupãra's baby, lying along her back (drawn in her body's local frame, so its size is relative
 // to hers): belly pressed to her back, nose tipped down toward her shoulders, tail over her rump
 const baby = { rx: -20, ry: -51, rt: 0.15, rf: 1, gait: 0, diag: DIAG_LEVEL, head: 0, moveAmt: 0, sniff: 0,
   mode: 'ground', curl: 0.3, claw: { t: -1, leg: 1 }, flinch: 0, size: 0.45 / S };
@@ -3296,7 +3296,7 @@ function render(time, dt) {
 // title, stats, help and messages while you play
 function drawHUD(time, dt, label) {
   ctx.font = '600 18px ui-rounded, system-ui, sans-serif';
-  label('Tupāra', 20 + safe.l, 34 + safe.t);
+  label('Tupãra', 20 + safe.l, 34 + safe.t);
   ctx.font = '13px system-ui, sans-serif';
   ctx.fillStyle = css(pal.ink, 0.6);
   label(`night ${game.night} of ${NIGHTS}`, 20 + safe.l, 53 + safe.t);
@@ -3469,7 +3469,7 @@ canvas.addEventListener('mousemove', (e) => {
 // Shown once, when the page loads, over the empty dusk forest. The intro is set up behind it and
 // waits (`updateScene` doesn't run in the 'title' phase). Play (or Enter) starts it.
 const STORY = [
-  "You are Tupāra, a tamandua that was rescued from a wildfire when you were young. You have been " +
+  "You are Tupãra, a tamandua that was rescued from a wildfire when you were young. You have been " +
     "raised by the rescuers, but today is a big day. You are being released back into the wild.",
   "If you can use your powerful snout to sniff out the tastiest ants and termites and avoid the " +
     "nasty ones for three straight nights, you have a great chance of surviving in the wild. If not, " +
@@ -3517,7 +3517,7 @@ function drawTitle(label) {
       ctx.font = font;
       wrapText(text, W).forEach((l, i) => rows.push([font, l, gap * (i === 0), al]));
     };
-    rows.push([`600 ${px(46)}px ui-rounded, system-ui, sans-serif`, 'Tupāra', 0, 1]);
+    rows.push([`600 ${px(46)}px ui-rounded, system-ui, sans-serif`, 'Tupãra', 0, 1]);
     STORY.forEach((p, i) => para(`${px(17)}px system-ui, sans-serif`, p, px(i === 0 ? 34 : 14)));
     textH = rows.reduce((h, r) => h + r[2] + lh(r[0]), 0);
     if (textH + 28 * k + BTN_H + 24 <= ch || k <= 0.6) break;
